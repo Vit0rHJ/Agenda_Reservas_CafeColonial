@@ -74,13 +74,13 @@ function stepDate() {
   for (let i = 0; i < first.getDay(); i++) cells += "<b></b>";
   for (let d = 1; d <= days; d++) {
     const dt = new Date(m.getFullYear(), m.getMonth(), d), k = ymd(dt);
-    const sat = dt.getDay() === 6 && dt >= today;
+    const sat = dt.getDay() === 6 && dt > today; // comprovante até 1 dia antes: não reserva no próprio sábado
     const fechado = sat && FECHADOS.has(k);
     const ok = sat && !fechado && free(k, "any") > 0;
     const motivo = fechado ? FECHADOS.get(k) || "Fechado" : "Lotado";
     cells += `<button ${sat && !ok ? `disabled tabindex=-1 title="${esc(motivo)}" aria-label="Sábado ${d}, ${esc(motivo.toLowerCase())}"` : ok ? `class="sat${S.date === k ? " sel" : ""}" data-date="${k}" aria-label="Sábado ${d}"` : "disabled tabindex=-1"}>${d}</button>`;
   }
-  return `<div class="step"><h2>Quando quer nos visitar?</h2><p class="sub">Atendemos com reserva somente aos sábados, das 12h às 17h.</p>
+  return `<div class="step"><h2>Quando quer nos visitar?</h2><p class="sub">Atendemos com reserva somente aos sábados, com chegada das 12h às 16h30.</p>
   <div class="cal-head"><button class="btn ghost" id="prev" ${m <= minMonth ? "disabled" : ""} aria-label="Mês anterior">‹</button>
   <b>${m.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}</b>
   <button class="btn ghost" id="nextM" ${m >= maxMonth() ? "disabled" : ""} aria-label="Próximo mês">›</button></div>
@@ -122,15 +122,21 @@ function summary() {
   return `<table>${PRECOS.filter((p) => S.qty[p.id]).map((p) => `<tr><td>${S.qty[p.id]} × ${p.name} (${p.price ? brl(p.price) : "grátis"})</td><td>${brl(S.qty[p.id] * p.price)}</td></tr>`).join("")}
   <tr class="total"><td>Total da reserva</td><td>${brl(total())}</td></tr></table>`;
 }
+const prevDay = (s) => { const d = fromYmd(s); d.setDate(d.getDate() - 1); return d.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit" }); };
 function stepPay() {
   return `<div class="step"><h2>Pagamento do sinal</h2><p class="sub">${esc(longDate(S.date))}, às ${S.slot} · ${esc(areaName(S.area))}</p>
   <div class="notice"><b>Importante:</b> sua reserva só é confirmada após o pagamento de ${pct()}% do valor total. Sem o sinal, o horário não fica garantido.</div>
   ${summary()}
   <div class="deposit"><small>Sinal de ${pct()}% para confirmar</small><span class="big">${brl(deposit())}</span>
   <small>Restante de ${brl(total() - deposit())} pago no dia, no café.</small></div>
-  <p class="small">Ao finalizar, guardamos seu lugar e mostramos a chave Pix para pagar o sinal.</p>
+  <p class="small">Ao finalizar, guardamos seu lugar e mostramos o QR Code do Pix já com o valor do sinal.</p>
+  <div class="notice" style="margin-top:20px"><ul>
+  <li><b>Envie o comprovante até 1 dia antes da reserva</b> (até ${esc(prevDay(S.date))}) para que ela seja efetivada.</li>
+  <li><b>Em caso de desistência</b>, o valor do sinal fica como crédito para consumo posterior. Não devolvemos o valor.</li>
+  <li>Tolerância de atraso de 20 minutos. Depois disso o espaço é cedido a outro cliente.</li></ul></div>
+  <label class="agree"><input type="checkbox" id="agree" ${S.agree ? "checked" : ""}><span>Li e concordo com a <a href="#forma-de-atendimento">forma de atendimento</a> e as regras acima.</span></label>
   ${S.erro ? `<div class="err">${esc(S.erro)}</div>` : ""}
-  ${nav(true, true, S.busy ? "Enviando…" : "Finalizar reserva", S.busy)}</div>`;
+  ${nav(true, true, S.busy ? "Enviando…" : "Finalizar reserva", S.busy || !S.agree)}</div>`;
 }
 function stepDone() {
   const r = S.done;
@@ -147,7 +153,7 @@ function stepDone() {
   ${temPix ? `<p><b>Pague com Pix</b></p>
   ${qr ? `<div class="qr"><canvas id="qr" aria-label="QR Code do Pix"></canvas><div class="pix"><code>${esc(payload)}</code><button class="btn ghost" data-copy="${esc(payload)}">Copiar Pix copia e cola</button></div></div>` : ""}
   <div class="pix"><span class="small">Chave Pix:</span> <code>${esc(CFG.chave_pix)}</code><button class="btn ghost" data-copy="${esc(CFG.chave_pix)}">Copiar chave</button></div>` : ""}
-  <div class="notice" style="margin-top:20px">${temPix ? `Faça o Pix de <b>${brl(r.deposit)}</b>` : "Vamos te enviar a chave Pix pelo WhatsApp. Pague o sinal"} e envie o comprovante pelo WhatsApp. Assim que o pagamento for conferido, sua reserva passa para <b>confirmada</b>.</div>
+  <div class="notice" style="margin-top:20px">${temPix ? `Faça o Pix de <b>${brl(r.deposit)}</b>` : "Vamos te enviar a chave Pix pelo WhatsApp. Pague o sinal"} e <b>envie o comprovante pelo WhatsApp até ${esc(prevDay(r.date))}</b>, 1 dia antes da reserva. Assim que o pagamento for conferido, sua reserva passa para <b>confirmada</b>. Em caso de desistência, o valor fica para consumo posterior e não é devolvido.</div>
   <div class="nav"><button class="btn ghost" id="again">Nova reserva</button><a class="btn" href="${wa}" target="_blank" rel="noopener">Enviar comprovante no WhatsApp</a></div></div>`;
 }
 function render() {
@@ -233,13 +239,16 @@ document.addEventListener("click", (e) => {
       () => (t.textContent = "Selecione e copie"),
     );
   } else if (t.id === "again") {
-    Object.assign(S, { date: null, area: null, slot: null, qty: { adultos: 2, meia: 0, criancas: 0 }, done: null });
+    Object.assign(S, { agree: false, date: null, area: null, slot: null, qty: { adultos: 2, meia: 0, criancas: 0 }, done: null });
     go(0);
     atualizar(() => carregarMes(S.month));
   } else if (t.id === "next") {
     if (S.step === 4) finalizar();
     else go(S.step + 1);
   }
+});
+document.addEventListener("change", (e) => {
+  if (e.target.id === "agree") { S.agree = e.target.checked; const n = document.getElementById("next"); if (n) n.disabled = S.busy || !S.agree; }
 });
 document.addEventListener("input", (e) => {
   if (e.target.id === "phone") e.target.value = mascaraTelefone(e.target.value);
@@ -279,11 +288,18 @@ async function iniciar() {
     return;
   }
   document.getElementById("infoSinal").textContent = `Sinal de ${pct()}%`;
+  // QR Code do Pix (sem valor) no quadro "Para reservas"
+  const box = document.getElementById("boxQr");
+  if (box && pixDefinido(CFG) && CFG.nome_recebedor_pix && CFG.cidade_pix) {
+    const code = pixCopiaECola({ chave: CFG.chave_pix, nome: CFG.nome_recebedor_pix, cidade: CFG.cidade_pix });
+    box.innerHTML = `<canvas aria-label="QR Code do Pix"></canvas><div><p class="small">Aponte a câmera do app do banco e digite o valor do sinal. Ao finalizar a reserva, o QR Code já vem com o valor certo.</p><button class="btn ghost" data-copy="${esc(code)}">Copiar Pix copia e cola</button></div>`;
+    QRCode.toCanvas(box.querySelector("canvas"), code, { width: 160, margin: 0 }).then(() => (box.hidden = false)).catch(() => {});
+  }
   document.getElementById("infoAreas").textContent = AREAS.map((a) => `${a.capacidade} lugares no ${a.nome.toLowerCase()}`).join(", ").replace(/, ([^,]*)$/, " e $1");
   // Se o mês atual não tem mais sábados livres, já abre no próximo.
   const temLivre = (m) => {
     for (let d = new Date(m); d.getMonth() === m.getMonth(); d.setDate(d.getDate() + 1))
-      if (d.getDay() === 6 && d >= today && !FECHADOS.has(ymd(d)) && free(ymd(d), "any") > 0) return true;
+      if (d.getDay() === 6 && d > today && !FECHADOS.has(ymd(d)) && free(ymd(d), "any") > 0) return true;
     return false;
   };
   if (!temLivre(S.month) && S.month < maxMonth()) {

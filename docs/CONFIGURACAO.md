@@ -68,7 +68,7 @@ Na mesma tabela dá para mudar, sem mexer no código:
 | `preco_meia` | Meia (6 a 10 anos) | 37,50 |
 | `preco_crianca` | Até 5 anos | 0,00 |
 | `sinal_pct` | Porcentagem do sinal | 20 |
-| `horarios` | Horários de chegada | 12:00 a 17:00 |
+| `horarios` | Horários de chegada | 12:00 a 16:30 |
 | `meses_antecedencia` | Quantos meses à frente aparecem no calendário | 3 |
 | `max_pessoas_reserva` | Maior grupo numa reserva só pelo site | 40 |
 

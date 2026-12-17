@@ -7,7 +7,7 @@
 -- ---------- Configuração (uma linha só) ------------------------------
 create table if not exists public.configuracao (
   id                 int primary key default 1 check (id = 1),
-  horarios           text[]       not null default array['12:00','13:00','14:00','15:00','16:00','17:00'],
+  horarios           text[]       not null default array['12:00','13:00','14:00','15:00','16:00','16:30'],
   sinal_pct          numeric(5,2) not null default 20 check (sinal_pct > 0 and sinal_pct <= 100),
   preco_adulto       numeric(10,2) not null default 75,
   preco_meia         numeric(10,2) not null default 37.50,
