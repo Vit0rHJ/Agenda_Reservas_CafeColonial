@@ -80,7 +80,7 @@ function stepDate() {
     const motivo = fechado ? FECHADOS.get(k) || "Fechado" : "Lotado";
     cells += `<button ${sat && !ok ? `disabled tabindex=-1 title="${esc(motivo)}" aria-label="Sábado ${d}, ${esc(motivo.toLowerCase())}"` : ok ? `class="sat${S.date === k ? " sel" : ""}" data-date="${k}" aria-label="Sábado ${d}"` : "disabled tabindex=-1"}>${d}</button>`;
   }
-  return `<div class="step"><h2>Quando quer nos visitar?</h2><p class="sub">Atendemos com reserva somente aos sábados, das 12h às 17h.</p>
+  return `<div class="step"><h2>Quando quer nos visitar?</h2><p class="sub">Atendemos com reserva somente aos sábados, com chegada das 12h às 16h30.</p>
   <div class="cal-head"><button class="btn ghost" id="prev" ${m <= minMonth ? "disabled" : ""} aria-label="Mês anterior">‹</button>
   <b>${m.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}</b>
   <button class="btn ghost" id="nextM" ${m >= maxMonth() ? "disabled" : ""} aria-label="Próximo mês">›</button></div>
@@ -129,7 +129,7 @@ function stepPay() {
   ${summary()}
   <div class="deposit"><small>Sinal de ${pct()}% para confirmar</small><span class="big">${brl(deposit())}</span>
   <small>Restante de ${brl(total() - deposit())} pago no dia, no café.</small></div>
-  <p class="small">Ao finalizar, guardamos seu lugar e mostramos a chave Pix para pagar o sinal.</p>
+  <p class="small">Ao finalizar, guardamos seu lugar e mostramos o QR Code do Pix já com o valor do sinal.</p>
   <div class="notice" style="margin-top:20px"><ul>
   <li><b>Envie o comprovante até 1 dia antes da reserva</b> (até ${esc(prevDay(S.date))}) para que ela seja efetivada.</li>
   <li><b>Em caso de desistência</b>, o valor do sinal fica como crédito para consumo posterior. Não devolvemos o valor.</li>
@@ -288,6 +288,13 @@ async function iniciar() {
     return;
   }
   document.getElementById("infoSinal").textContent = `Sinal de ${pct()}%`;
+  // QR Code do Pix (sem valor) no quadro "Para reservas"
+  const box = document.getElementById("boxQr");
+  if (box && pixDefinido(CFG) && CFG.nome_recebedor_pix && CFG.cidade_pix) {
+    const code = pixCopiaECola({ chave: CFG.chave_pix, nome: CFG.nome_recebedor_pix, cidade: CFG.cidade_pix });
+    box.innerHTML = `<canvas aria-label="QR Code do Pix"></canvas><div><p class="small">Aponte a câmera do app do banco e digite o valor do sinal. Ao finalizar a reserva, o QR Code já vem com o valor certo.</p><button class="btn ghost" data-copy="${esc(code)}">Copiar Pix copia e cola</button></div>`;
+    QRCode.toCanvas(box.querySelector("canvas"), code, { width: 160, margin: 0 }).then(() => (box.hidden = false)).catch(() => {});
+  }
   document.getElementById("infoAreas").textContent = AREAS.map((a) => `${a.capacidade} lugares no ${a.nome.toLowerCase()}`).join(", ").replace(/, ([^,]*)$/, " e $1");
   // Se o mês atual não tem mais sábados livres, já abre no próximo.
   const temLivre = (m) => {
